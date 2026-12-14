@@ -144,6 +144,78 @@ import Testing
         #expect(found("Order 123456782 shipped", "NL_BSN") == [])
     }
 
+    /// A Japanese account number is 7 digits, a Japan Post Bank one 記号-番号; either only with
+    /// a word such as 口座 or 振込先 near, as 7 digits alone are as often an order number.
+    @Test func japaneseBankAccountNeedsContext() {
+        #expect(found("口座番号 1234567", "JP_BANK_ACCOUNT") == ["1234567"])
+        #expect(found("口座番号：1234567", "JP_BANK_ACCOUNT") == ["1234567"])
+        #expect(found("口座番号\n1234567", "JP_BANK_ACCOUNT") == ["1234567"])
+        #expect(found("振込先 みずほ銀行 渋谷支店 普通 7654321", "JP_BANK_ACCOUNT") == ["7654321"])
+        #expect(found("普通預金 0012345", "JP_BANK_ACCOUNT") == ["0012345"])
+        #expect(found("ゆうちょ銀行 記号番号 10170-12345671", "JP_BANK_ACCOUNT") == ["10170-12345671"])
+        #expect(found("口座 12345-123456", "JP_BANK_ACCOUNT") == ["12345-123456"])
+        // No such word near
+        #expect(found("注文番号 1234567 を発送しました", "JP_BANK_ACCOUNT") == [])
+        #expect(found("会員番号 1234567", "JP_BANK_ACCOUNT") == [])
+        #expect(found("記号番号 10170-12345671", "JP_BANK_ACCOUNT") == [])
+        // Not 7 digits; an amount written with commas; a postal code
+        #expect(found("口座番号 123456", "JP_BANK_ACCOUNT") == [])
+        #expect(found("口座番号 12345678", "JP_BANK_ACCOUNT") == [])
+        #expect(found("口座残高 1,234,567 円", "JP_BANK_ACCOUNT") == [])
+        #expect(found("〒150-0002 口座開設のご案内", "JP_BANK_ACCOUNT") == [])
+    }
+
+    /// A Korean account number is 10 to 14 digits, grouped by each bank in its own way or run
+    /// together, and is found with 계좌, 예금주 or 통장 near.
+    @Test func koreanBankAccountNeedsContext() {
+        #expect(found("입금 계좌: 신한은행 110-123-456789", "KR_BANK_ACCOUNT") == ["110-123-456789"])
+        #expect(found("계좌번호 1002-123-456789 (우리은행)", "KR_BANK_ACCOUNT") == ["1002-123-456789"])
+        #expect(found("국민은행 123456-12-123456 예금주 홍길동", "KR_BANK_ACCOUNT") == ["123456-12-123456"])
+        #expect(found("하나은행 123-456789-12345 계좌", "KR_BANK_ACCOUNT") == ["123-456789-12345"])
+        #expect(found("카카오뱅크 통장 3333-01-1234567", "KR_BANK_ACCOUNT") == ["3333-01-1234567"])
+        // Four groups are one number, not three of them and a stray group
+        #expect(found("농협 계좌 301-1234-5678-91", "KR_BANK_ACCOUNT") == ["301-1234-5678-91"])
+        #expect(found("기업은행 계좌 010-123456-01-011", "KR_BANK_ACCOUNT") == ["010-123456-01-011"])
+        #expect(found("계좌번호: 11012345678901", "KR_BANK_ACCOUNT") == ["11012345678901"])
+        // No such word near
+        #expect(found("주문번호 110-123-456789", "KR_BANK_ACCOUNT") == [])
+        #expect(found("송장번호 11012345678901", "KR_BANK_ACCOUNT") == [])
+        // A date, a resident registration number, too few or too many digits run together
+        #expect(found("계좌 개설일 2026-12-14", "KR_BANK_ACCOUNT") == [])
+        #expect(found("계좌 개설 시 주민등록번호 850101-1234567 확인", "KR_BANK_ACCOUNT") == [])
+        #expect(found("계좌 개설 시 주민등록번호 850101-1234567 확인", "KR_RRN") == ["850101-1234567"])
+        #expect(found("계좌번호 123456789", "KR_BANK_ACCOUNT") == [])
+        #expect(found("계좌번호 123456789012345", "KR_BANK_ACCOUNT") == [])
+    }
+
+    /// A Chinese account number (a company or passbook account) is 12 to 25 digits with no
+    /// Luhn check digit, and is found with 账号, 账户 or 开户行 near; a card number stays a card.
+    @Test func chineseBankAccountNeedsContext() {
+        #expect(found("账号：1100 1234 5678 9012 345", "CN_BANK_ACCOUNT") == ["1100 1234 5678 9012 345"])
+        #expect(found("开户行：中国工商银行北京分行 0200001234567890123", "CN_BANK_ACCOUNT") == ["0200001234567890123"])
+        #expect(found("收款账户 3100-1234-5678-9012", "CN_BANK_ACCOUNT") == ["3100-1234-5678-9012"])
+        #expect(found("帐号: 123456789012", "CN_BANK_ACCOUNT") == ["123456789012"])
+        #expect(found("帐户 1234 5678 9012", "CN_BANK_ACCOUNT") == ["1234 5678 9012"])
+        // A card-shaped number whose check digit is wrong is an account beside 账号, and
+        // nothing beside 银行卡
+        #expect(found("账号 6222 0212 3456 7890 127", "CN_BANK_ACCOUNT") == ["6222 0212 3456 7890 127"])
+        #expect(specAnalyzer.analyze("银行卡 6222 0212 3456 7890 127", scoreThreshold: 0.5).entities.isEmpty)
+        // A card number beside 卡号 is a card
+        #expect(found("卡号 6222 0212 3456 7890 128", "CN_BANK_CARD") == ["6222 0212 3456 7890 128"])
+        #expect(found("卡号 6222 0212 3456 7890 128", "CN_BANK_ACCOUNT") == [])
+        // No such word near; too few digits
+        #expect(found("订单号 2026121412345678", "CN_BANK_ACCOUNT") == [])
+        #expect(found("账号 12345678901", "CN_BANK_ACCOUNT") == [])
+    }
+
+    /// Each language's word boosts its own country's rule only.
+    @Test func bankAccountWordsBelongToTheirLanguage() {
+        #expect(found("口座番号 110-123-456789", "KR_BANK_ACCOUNT") == [])
+        #expect(found("계좌번호 1234567", "JP_BANK_ACCOUNT") == [])
+        #expect(found("계좌번호 1100123456789012345", "CN_BANK_ACCOUNT") == [])
+        #expect(found("账号 1234567", "JP_BANK_ACCOUNT") == [])
+    }
+
     @Test func multipleEmails() {
         #expect(entities(specAnalyzer.analyze("alice@test.com and bob@test.com"), ofType: "EMAIL_ADDRESS").count == 2)
     }

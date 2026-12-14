@@ -1,0 +1,21 @@
+{
+  "name": "cn_bank_account_recognizer",
+  "entity_type": "CN_BANK_ACCOUNT",
+  "version": "1.0.0",
+  "note": "A Chinese bank account number (账号), 12 to 25 digits, run together or in groups of four: a company account (对公账户) or a passbook account, which, unlike a card number (CN_BANK_CARD), has no Luhn check digit. Scores 0.05 alone and 0.65 with 账号, 账户 or 开户行 (or 帐号, 帐户) within the context window.",
+  "patterns": [
+    {
+      "name": "cn_bank_account",
+      "regex": "\\b\\d{12,25}\\b",
+      "score": 0.05
+    },
+    {
+      "name": "cn_bank_account_grouped",
+      "regex": "\\b\\d{4}(?:[ -]\\d{4}){2,5}(?:[ -]\\d{1,4})?\\b",
+      "score": 0.05
+    }
+  ],
+  "context_words": ["账号", "账户", "帐号", "帐户", "开户行"],
+  "context_score_boost": 0.6,
+  "supported_languages": ["zh"]
+}

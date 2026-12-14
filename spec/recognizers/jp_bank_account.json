@@ -1,0 +1,21 @@
+{
+  "name": "jp_bank_account_recognizer",
+  "entity_type": "JP_BANK_ACCOUNT",
+  "version": "1.0.0",
+  "note": "A Japanese bank account number (口座番号) is 7 digits; a Japan Post Bank (ゆうちょ銀行) one is a 5-digit 記号 and a number of up to 8 digits, written 12345-12345671. Either scores 0.05 alone and 0.65 with a word such as 口座 or 振込先 within the context window: 7 digits alone are as often an order or a member number. A number run on into Han or kana with nothing between (口座番号1234567) has no word edge and is not found, as with the other rules.",
+  "patterns": [
+    {
+      "name": "jp_bank_account",
+      "regex": "\\b\\d{7}\\b",
+      "score": 0.05
+    },
+    {
+      "name": "jp_post_bank_account",
+      "regex": "\\b\\d{5}-\\d{6,8}\\b",
+      "score": 0.05
+    }
+  ],
+  "context_words": ["口座", "預金", "振込先", "ゆうちょ"],
+  "context_score_boost": 0.6,
+  "supported_languages": ["ja"]
+}
